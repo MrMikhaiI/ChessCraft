@@ -1,75 +1,137 @@
-# React + TypeScript + Vite
+# ♞ ChessCraft — Interactive Chess Tactics & Opening Trainer
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[![Vercel Deployment](https://img.shields.io/badge/Deployed_on-Vercel-black?style=for-the-badge&logo=vercel)](https://chess-craft-six.vercel.app/)
+[![React](https://img.shields.io/badge/React-18.x-blue?style=for-the-badge&logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.x-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
-Currently, two official plugins are available:
+**Современная интерактивная веб-платформа для тренировки шахматной тактики, скоростного решения задач и изучения дебютной теории.**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+[🌐 **Открыть приложение онлайн**](https://chess-craft-six.vercel.app/) • [✨ Ключевые возможности](#-ключевые-возможности) • [🛠️ Стек технологий](#-стек-технологий) • [🚀 Быстрый старт](#-быстрый-старт)
 
-## React Compiler
+</div>
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## 📖 О проекте
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+**ChessCraft** — это pet-проект, созданный для комплексного шахматного развития игроков любого уровня: от новичков до опытных тактиков. Приложение объединяет в себе тренажёр решения позиционных задач с рейтинговой системой ELO, соревновательный режим «Штурм задач」на время, интерактивную дебютную лабораторию с разбором планов и ловушек, а также геймификацию с рангами и достижениями.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+---
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## ⚡ Ключевые возможности
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### 1. ♟️ Тактическая Арена (Tactics Arena)
 
-```
+- **Обширная база задач** (100+ комбинаций): маты в 1–2 хода, эндшпильные мотивы, вилки, связки и отвлечения.
+- **Динамический рейтинг ELO**: расчёт изменения рейтинга в реальном времени в зависимости от сложности решённой задачи и использования подсказок.
+- **Фильтрация по категориям и рейтингу**: выбор тем для точечной отработки слабых сторон.
+- **Интерактивные превращения пешек**: классический выбор фигуры (♛ Ферзь, ♞ Конь, ♜ Ладья, ♝ Слон) непосредственно над полем превращения.
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### 2. 🔥 Штурм задач (Puzzle Rush)
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- **Два формата состязания**: *Блиц-штурм (1 минута)* и *Классический штурм (3 минуты)*.
+- **Механика 3 жизней**: игра продолжается до истечения времени или 3 ошибок.
+- **Восходящая сложность**: задачи упорядочены от простых матов в 1 ход до многоходовых комбинаций.
+- **Стрики и комбо**: подсчёт непрерывных серий правильных ответов и фиксация персональных рекордов.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### 3. 📚 Дебютная Лаборатория (Opening Master)
 
+- **22+ классические дебютные системы**:
+  - *Открытые (1. e4 e5)*: Итальянская, Испанская (Ruy Lopez), Шотландская, Королевский гамбит, Защита двух коней, Русская партия (Петрова).
+  - *Полуоткрытые (1. e4 ...)*: Сицилианская (Найдорф, Дракон), Защита Каро-Канн, Французская, Скандинавская, Защита Алехина, Защита Пирца-Уфимцева.
+  - *Закрытые и полузакрытые (1. d4 ...)*: Отказанный и Принятый ферзевый гамбит, Славянская защита, Лондонская система, Староиндийская защита, Защита Грюнфельда, Защита Нимцовича.
+  - *Фланговые (1. c4, 1. Nf3)*: Английское начало, Дебют Рети.
+- **3 режима тренировки**:
+  - 👁️ **Теория** — пошаговый просмотр с визуальными стрелками, подсветкой полей и аннотациями.
+  - 🎯 **Разбор** — интерактивное ведение игрока по линии.
+  - ⚡ **Дрилл** — проверка памяти ходов против автоматических ответов системы.
+- **Разбор дебютных ловушек и типичных зевков** (Ловушка Блэкберна, Ловушка Элефанта и др.).
+
+### 4. 🎨 Кастомизация доски (Board Themes)
+
+- 4 цветовые схемы оформления доски с автосохранением в `localStorage`:
+  - 🌲 *Турнирная зелёная* (Tournament Green)
+  - 🪵 *Благородное дерево* (Classic Wood)
+  - 🌌 *Тёмная ночь* (Midnight Slate)
+  - 🌊 *Океанический бриз* (Ocean Blue)
+
+### 5. 🏆 Геймификация и Зал Славы (Achievements & Ranks)
+
+- Лестница шахматных званий: от *Ученика пешки* до *Бессмертного комбинатора*.
+- Система наград и ачивок с интерактивными всплывающими тостами и конфетти.
+- Полная автономность: прогресс игрока сохраняется локально в браузере.
+
+---
+
+## 🛠️ Стек технологий
+
+| Технология | Назначение |
+|---|---|
+| **React 18** | UI-библиотека для создания компонентов интерфейса |
+| **TypeScript** | Строгая типизация и масштабируемость кодовой базы |
+| **Vite** | Сверхбыстрый сборщик и среда разработки |
+| **Tailwind CSS** | Утилитарные стили и адаптивный дизайн |
+| **Chess.js** | Шахматная логика, валидация ходов, генерация FEN/PGN |
+| **Lucide React** | Современный пак векторных иконок |
+| **Canvas Confetti** | Визуальные анимационные эффекты победы и наград |
+| **HTML5 Audio API** | Звуковое сопровождение ходов, взятий, шахов и ошибок |
+
+---
+
+## 🚀 Быстрый старт
+
+### Требования
+
+Для запуска проекта локально необходим установленный [Node.js](https://nodejs.org/) (версии `18.x` или выше).
+
+### Установка и запуск
+
+1. **Клонируйте репозиторий:**
+
+   ```bash
+   git clone https://github.com/MrMikhaiI/ChessCraft.git
+   cd ChessCraft
+   ```
+
+2. **Установите зависимости:**
+
+   ```bash
+   npm install
+   ```
+
+3. **Запустите dev-сервер:**
+
+   ```bash
+   npm run dev
+   ```
+
+   Приложение откроется по адресу http://localhost:5173.
+
+4. **Сборка для продакшена:**
+
+   ```bash
+   npm run build
+   ```
+
+---
+
+## 📂 Структура проекта
+
+```plaintext
+src/
+├── assets/                  # Датасеты (задачи, база дебютов)
+│   ├── tacticsData.ts       # 100+ тактических задач с FEN и аннотациями
+│   └── openingsData.ts      # 22 дебютные системы с планами и ловушками
+├── components/
+│   ├── board/               # Шахматная доска, стрелки, модалка превращения пешек
+│   ├── tactics/             # Тактическая арена и режим «Штурм задач」
+│   ├── openings/            # Дебютная лаборатория (3 режима тренировки)
+│   ├── profile/             # Зал Славы, статистика ELO, список достижений
+│   └── common/              # Тосты ачивок, селектор тем оформления
+├── context/                 # React Context (PlayerContext, ThemeContext)
+├── hooks/                   # Кастомные хуки (usePlayer, useTheme, useChessAudio)
+├── types/                   # TypeScript интерфейсы и типы
+└── App.tsx                  # Главный корневой компонент приложения
 ```
