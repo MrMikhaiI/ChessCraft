@@ -1,12 +1,18 @@
 import os
+import hmac
+import time
+from collections import defaultdict, deque
 from pathlib import Path
+from threading import Lock
 
 import chess
 import chess.engine
 
-from fastapi import FastAPI, HTTPException
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.security import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # ---------------------------------------------------------
@@ -15,6 +21,9 @@ from pydantic import BaseModel
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Local development only. Hosting platforms provide these values directly.
+load_dotenv(BASE_DIR / "backend" / ".env")
+
 STOCKFISH_PATH = Path(
     os.getenv(
         "STOCKFISH_PATH",
@@ -22,14 +31,45 @@ STOCKFISH_PATH = Path(
     )
 )
 
-FRONTEND_ORIGINS = [
+FRONTEND_ORIGINS = tuple(
     origin.strip()
     for origin in os.getenv(
         "FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(
         ","
     )
     if origin.strip()
-]
+)
+
+if not FRONTEND_ORIGINS or "*" in FRONTEND_ORIGINS:
+    raise RuntimeError(
+        "FRONTEND_ORIGINS must contain one or more explicit origins."
+    )
+
+ANALYSIS_API_KEY = os.getenv("ANALYSIS_API_KEY")
+
+if not ANALYSIS_API_KEY:
+    raise RuntimeError(
+        "ANALYSIS_API_KEY is required before starting the API."
+    )
+
+RATE_LIMIT_REQUESTS = int(
+    os.getenv("RATE_LIMIT_REQUESTS", "10")
+)
+RATE_LIMIT_WINDOW_SECONDS = int(
+    os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60")
+)
+
+if RATE_LIMIT_REQUESTS < 1 or RATE_LIMIT_WINDOW_SECONDS < 1:
+    raise RuntimeError(
+        "Rate limit settings must be positive integers."
+    )
+
+request_log: dict[str, deque[float]] = defaultdict(deque)
+request_log_lock = Lock()
+api_key_header = APIKeyHeader(
+    name="X-API-Key",
+    auto_error=False,
+)
 
 
 # ---------------------------------------------------------
@@ -48,10 +88,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=FRONTEND_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=list(FRONTEND_ORIGINS),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key"],
 )
 
 
@@ -60,8 +100,55 @@ app.add_middleware(
 # ---------------------------------------------------------
 
 class AnalyzeRequest(BaseModel):
-    fen: str
-    depth: int = 18
+    fen: str = Field(min_length=1, max_length=100)
+    depth: int = Field(default=18, ge=1, le=30)
+
+
+def get_client_id(request: Request) -> str:
+    """Use Cloudflare's client IP when a request arrives through the tunnel."""
+    return (
+        request.headers.get("CF-Connecting-IP")
+        or (request.client.host if request.client else "unknown")
+    )
+
+
+def enforce_rate_limit(request: Request) -> None:
+    client_id = get_client_id(request)
+    now = time.monotonic()
+
+    with request_log_lock:
+        timestamps = request_log[client_id]
+        cutoff = now - RATE_LIMIT_WINDOW_SECONDS
+
+        while timestamps and timestamps[0] <= cutoff:
+            timestamps.popleft()
+
+        if len(timestamps) >= RATE_LIMIT_REQUESTS:
+            retry_after = max(
+                1,
+                int(RATE_LIMIT_WINDOW_SECONDS - (now - timestamps[0])),
+            )
+
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Rate limit exceeded. Try again later.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        timestamps.append(now)
+
+
+def verify_api_key(
+    api_key: str | None = Depends(api_key_header),
+) -> None:
+    if not api_key or not hmac.compare_digest(
+        api_key,
+        ANALYSIS_API_KEY,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid API key.",
+        )
 
 
 # ---------------------------------------------------------
@@ -81,7 +168,6 @@ def health():
     return {
         "status": "ok",
         "stockfish": STOCKFISH_PATH.exists(),
-        "stockfish_path": str(STOCKFISH_PATH),
     }
 
 
@@ -92,6 +178,8 @@ def health():
 @app.post("/api/analyze")
 def analyze_position(
     request: AnalyzeRequest,
+    _: None = Depends(verify_api_key),
+    __: None = Depends(enforce_rate_limit),
 ):
     if not STOCKFISH_PATH.exists():
         raise HTTPException(
@@ -100,12 +188,6 @@ def analyze_position(
                 "Stockfish не найден: "
                 f"{STOCKFISH_PATH}"
             ),
-        )
-
-    if not request.fen.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="FEN не может быть пустым.",
         )
 
     try:
@@ -117,11 +199,6 @@ def analyze_position(
             status_code=400,
             detail=f"Некорректный FEN: {exc}",
         ) from exc
-
-    depth = max(
-        1,
-        min(request.depth, 30),
-    )
 
     engine = None
 
@@ -135,7 +212,7 @@ def analyze_position(
         result = engine.analyse(
             board,
             chess.engine.Limit(
-                depth=depth
+                depth=request.depth
             ),
         )
 
@@ -159,7 +236,7 @@ def analyze_position(
                     if best_move
                     else None
                 ),
-                "depth": depth,
+                "depth": request.depth,
             }
 
         centipawns = score.score(
@@ -174,7 +251,7 @@ def analyze_position(
                 if best_move
                 else None
             ),
-            "depth": depth,
+            "depth": request.depth,
         }
 
     except chess.engine.EngineError as exc:
