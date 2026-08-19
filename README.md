@@ -75,6 +75,7 @@
 | **Lucide React** | Современный пак векторных иконок |
 | **Canvas Confetti** | Визуальные анимационные эффекты победы и наград |
 | **HTML5 Audio API** | Звуковое сопровождение ходов, взятий, шахов и ошибок |
+| **FastAPI + Stockfish** | Анализ позиций в разделе анализа |
 
 ---
 
@@ -112,6 +113,45 @@
    ```bash
    npm run build
    ```
+
+### Локальный анализ Stockfish
+
+Для анализа позиций нужен Python 3.12+, зависимости backend и локальный
+исполняемый файл Stockfish по пути `engine/stockfish.exe`.
+
+```bash
+python -m venv backend/.venv
+backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
+backend/.venv/Scripts/python -m uvicorn backend.server:app --port 8000
+```
+
+Фронтенд по умолчанию обращается к `http://localhost:8000/api/analyze`.
+
+### Production: frontend и Stockfish API
+
+Backend подготовлен для любого Docker-совместимого хостинга. Соберите образ
+из корня репозитория:
+
+```bash
+docker build -f backend/Dockerfile -t chesscraft-stockfish-api .
+docker run --rm -p 8000:8000 \
+  -e FRONTEND_ORIGINS=https://your-app.vercel.app \
+  chesscraft-stockfish-api
+```
+
+В настройках backend-сервиса задайте `FRONTEND_ORIGINS` — публичный адрес
+вашего Vercel-приложения. После получения HTTPS-адреса backend добавьте в
+настройки Vercel переменную `VITE_ANALYSIS_API_URL`, например:
+
+```text
+https://your-stockfish-api.example.com/api/analyze
+```
+
+Затем выполните новый deploy Vercel. Шаблоны переменных: `.env.example` и
+`backend/.env.example`.
+
+Docker-образ загружает официальную Linux-сборку Stockfish 18 AVX2 и проверяет
+её SHA-256 при сборке.
 
 ---
 

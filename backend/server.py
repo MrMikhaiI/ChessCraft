@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import chess
@@ -14,11 +15,21 @@ from pydantic import BaseModel
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-STOCKFISH_PATH = (
-    BASE_DIR
-    / "engine"
-    / "stockfish.exe"
+STOCKFISH_PATH = Path(
+    os.getenv(
+        "STOCKFISH_PATH",
+        str(BASE_DIR / "engine" / "stockfish.exe"),
+    )
 )
+
+FRONTEND_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(
+        ","
+    )
+    if origin.strip()
+]
 
 
 # ---------------------------------------------------------
@@ -37,10 +48,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=FRONTEND_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

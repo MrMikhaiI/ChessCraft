@@ -43,6 +43,7 @@ const START_FEN =
 const STOCKFISH_DEPTH = 22;
 
 const ANALYSIS_API_URL =
+  import.meta.env.VITE_ANALYSIS_API_URL ||
   'http://localhost:8000/api/analyze';
 
 const PALETTE_PIECES: Array<{
