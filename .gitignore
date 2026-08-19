@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python
+backend/.venv/
+backend/__pycache__/
+*.pyc
+backend/pyvenv.cfg
+
+# Local Stockfish binary
+engine/stockfish.exe

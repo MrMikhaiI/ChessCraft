@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { Chess } from 'chess.js';
 import { ChessBoardWrapper } from '../board/ChessBoardWrapper';
 import { usePlayer } from '../../hooks/usePlayer';
-import { useChessAudio } from '../../hooks/useChessAudio';
+import { useTheme } from '../../hooks/useTheme';
 import { TACTICAL_PUZZLES } from '../../assets/tacticsData';
 import type { TacticalPuzzle, TacticsCategory } from '../../types/chess.types';
 import { 
@@ -40,7 +40,6 @@ const DIFFICULTY_CONFIGS: DifficultyConfig[] = [
   { id: 'master', label: '1251+ (Мастер)', min: 1251, max: 9999, colorClass: 'text-purple-400' },
 ];
 
-// Функция перемешивания Fisher-Yates
 const shuffleArray = <T,>(array: T[]): T[] => {
   const shuffled = [...array];
   for (let i = shuffled.length - 1; i > 0; i--) {
@@ -52,28 +51,23 @@ const shuffleArray = <T,>(array: T[]): T[] => {
 
 export const TacticsArena: React.FC = () => {
   const { profile, currentRank, recordPuzzleResult } = usePlayer();
-  const { playSound } = useChessAudio();
+  const { playSound } = useTheme();
 
-  // Выбранные фильтры: тема и уровень сложности
   const [selectedTheme, setSelectedTheme] = useState<FilterTheme>('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyLevel>('all');
 
-  // Двойная фильтрация: по теме и по ELO
   const filteredPuzzles = useMemo(() => {
     let pool = TACTICAL_PUZZLES;
 
-    // 1. Фильтр по теме
     if (selectedTheme !== 'all') {
       pool = pool.filter((p) => p.theme === selectedTheme);
     }
 
-    // 2. Фильтр по сложности
     const diffConfig = DIFFICULTY_CONFIGS.find((d) => d.id === selectedDifficulty);
     if (diffConfig && diffConfig.id !== 'all') {
       pool = pool.filter((p) => p.rating >= diffConfig.min && p.rating <= diffConfig.max);
     }
 
-    // Запасной fallback, если под редкую комбинацию нет задач
     const finalPool = pool.length > 0 ? pool : TACTICAL_PUZZLES;
     return shuffleArray(finalPool);
   }, [selectedTheme, selectedDifficulty]);
@@ -81,7 +75,6 @@ export const TacticsArena: React.FC = () => {
   const [puzzleIndex, setPuzzleIndex] = useState(0);
   const currentPuzzle: TacticalPuzzle = filteredPuzzles[puzzleIndex % filteredPuzzles.length];
 
-  // Стейты текущей задачи
   const [currentFen, setCurrentFen] = useState<string>(currentPuzzle.fen);
   const [prevPuzzleId, setPrevPuzzleId] = useState<string>(currentPuzzle.id);
   const [moveStep, setMoveStep] = useState(0);
@@ -91,7 +84,6 @@ export const TacticsArena: React.FC = () => {
   const [isShaking, setIsShaking] = useState(false);
   const [lastEloDelta, setLastEloDelta] = useState<number | null>(null);
 
-  // Сброс стейта при смене задачи или фильтров
   if (currentPuzzle.id !== prevPuzzleId) {
     setPrevPuzzleId(currentPuzzle.id);
     setCurrentFen(currentPuzzle.fen);
@@ -111,7 +103,6 @@ export const TacticsArena: React.FC = () => {
     }
   }, [currentFen]);
 
-  // Вычисление комбо-множителя
   const comboMultiplier = useMemo(() => {
     if (profile.currentStreak >= 12) return 'x3.0';
     if (profile.currentStreak >= 8) return 'x2.5';
@@ -131,7 +122,7 @@ export const TacticsArena: React.FC = () => {
         const moveResult = gameInstance.move({
           from: source,
           to: target,
-          promotion, // <-- используем переданное превращение
+          promotion,
         });
 
         if (!moveResult) return false;
@@ -243,9 +234,7 @@ export const TacticsArena: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-5">
-      {/* Верхняя панель фильтров: Темы и Уровни сложности */}
       <div className="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-lg">
-        {/* 1. Селектор тем */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 [scrollbar-width:none]">
           <button
             onClick={() => { setSelectedTheme('all'); setPuzzleIndex(0); }}
@@ -289,7 +278,6 @@ export const TacticsArena: React.FC = () => {
           </button>
         </div>
 
-        {/* 2. Селектор уровней сложности */}
         <div className="flex items-center gap-2 flex-shrink-0">
           <Gauge className="w-4 h-4 text-slate-400 flex-shrink-0" />
           <select
@@ -310,7 +298,6 @@ export const TacticsArena: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Левая колонка: Шахматная доска */}
         <div className="lg:col-span-7 flex flex-col items-center">
           <div className={isShaking ? 'animate-shake' : ''}>
             <ChessBoardWrapper
@@ -336,7 +323,6 @@ export const TacticsArena: React.FC = () => {
           </div>
         </div>
 
-        {/* Правая колонка: Профиль, Карточка задачи и Управление */}
         <div className="lg:col-span-5 flex flex-col gap-5">
           <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-5 shadow-lg">
             <div className="flex items-center justify-between">
@@ -345,7 +331,6 @@ export const TacticsArena: React.FC = () => {
                 {currentRank.title}
               </div>
 
-              {/* Блок стрика с комбо-множителем */}
               <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 text-amber-400 px-3 py-1.5 rounded-xl text-sm font-bold">
                 <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
                 <span>Стрик: {profile.currentStreak}</span>

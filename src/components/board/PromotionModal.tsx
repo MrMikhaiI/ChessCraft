@@ -1,24 +1,15 @@
 import React from 'react';
+import { useTheme } from '../../hooks/useTheme';
+import { getPieceImageUrl } from '../../types/theme.types';
 
 interface PromotionModalProps {
   isOpen: boolean;
   color: 'w' | 'b';
-  targetSquare: string; // Например, 'e8' или 'c1'
+  targetSquare: string;
   orientation?: 'white' | 'black';
   onSelect: (piece: 'q' | 'r' | 'b' | 'n') => void;
   onCancel: () => void;
 }
-
-const PIECE_IMAGES: Record<string, string> = {
-  wq: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wq.png',
-  wn: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wn.png',
-  wr: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wr.png',
-  wb: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wb.png',
-  bq: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bq.png',
-  bn: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bn.png',
-  br: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/br.png',
-  bb: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bb.png',
-};
 
 const PROMOTION_PIECES: Array<'q' | 'n' | 'r' | 'b'> = ['q', 'n', 'r', 'b'];
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -31,16 +22,14 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
   onSelect,
   onCancel,
 }) => {
+  const { pieceSet } = useTheme();
   if (!isOpen || !targetSquare) return null;
 
-  // Определяем горизонтальную позицию столбца по вертикали (file a–h)
   const displayFiles = orientation === 'white' ? FILES : [...FILES].reverse();
   const file = targetSquare[0];
   const fileIndex = displayFiles.indexOf(file);
   const leftPercent = fileIndex >= 0 ? fileIndex * 12.5 : 0;
 
-  // Если ход белых и ориентация белых -> столбик спускается сверху (от 8-й горизонтали)
-  // Иначе поднимается снизу
   const rank = targetSquare[1];
   const isTop = (orientation === 'white' && rank === '8') || (orientation === 'black' && rank === '1');
 
@@ -49,7 +38,6 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
       className="absolute inset-0 z-50 select-none cursor-default bg-black/10"
       onClick={onCancel}
     >
-      {/* Компактный столбик из 4 фигур прямо на вертикали превращения */}
       <div 
         style={{
           left: `${leftPercent}%`,
@@ -69,7 +57,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
               className="w-full aspect-square p-1.5 hover:bg-indigo-600/40 transition-colors flex items-center justify-center border-b border-slate-800 last:border-b-0 group"
             >
               <img
-                src={PIECE_IMAGES[pieceKey]}
+                src={getPieceImageUrl(pieceKey, pieceSet.id)}
                 alt={type}
                 className="w-[85%] h-[85%] object-contain drop-shadow-md group-hover:scale-110 transition-transform pointer-events-none"
               />

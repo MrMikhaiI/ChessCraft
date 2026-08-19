@@ -634,7 +634,7 @@ export const TACTICAL_PUZZLES: TacticalPuzzle[] = [
   {
     id: 'wu-714',
     fen: '4rrk1/ppp1npb1/8/6N1/3PNnq1/2PQ4/PP4P1/R1B3K1 w - - 0 21',
-    solution: ['g5f6', 'g7f6', 'd3h7'],
+    solution: ['e4f6', 'g7f6', 'd3h7'],
     rating: 1050,
     theme: 'mate_in_1_2',
     description: 'Освободите дорогу ферзю к пункту h7 с шахом.',
@@ -1066,7 +1066,7 @@ export const TACTICAL_PUZZLES: TacticalPuzzle[] = [
   {
     id: 'wu-762',
     fen: '4rrk1/p5pp/1bR1R3/8/2Q5/5P2/PP4PP/3q3K w - - 3 25',
-    solution: ['e6e1', 'g8h8', 'c1d1'],
+    solution: ['e6e1', 'g8h8', 'e1d1'],
     rating: 1250,
     theme: 'motifs',
     description: 'Закройтесь от шаха с собственным вскрытым шахом.',
@@ -2463,7 +2463,7 @@ export const TACTICAL_PUZZLES: TacticalPuzzle[] = [
     solution: ['g2g1q'],
     rating: 950,
     theme: 'endgame',
-    description: 'Проведите пешку g2 в ферзи и поставьте мат ферзем.',
+    description: 'Проведите пешку g2 в ферзи.',
     explanation: '1... g1=Q гарантирует легкий форсированный мат белому королю.',
   },
 ];

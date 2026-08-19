@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import type { PlayerProfile, TacticsCategory, StepType, Achievement } from '../types/chess.types';
 import { getRankByElo, INITIAL_ACHIEVEMENTS } from '../constants/ranksAndAchievements';
 import { AchievementToast } from '../components/common/AchievementToast';
 import { PlayerContext } from './playerContextDef';
 import confetti from 'canvas-confetti';
 
-const STORAGE_KEY = 'chesscraft_player_profile_v2';
+export const STORAGE_KEY = 'chesscraft_player_profile_v2';
 
 const defaultProfile: PlayerProfile = {
   elo: 1200,
@@ -168,13 +168,69 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   };
 
+  const recordRushResult = (score: number) => {
+    setProfile((prev) => {
+      const updatedAchievements = prev.achievements.map((ach) => {
+        let currentProg = ach.progress;
+        if (ach.id === 'rush_champion') currentProg = Math.max(currentProg, score);
+
+        const isNewlyUnlocked = currentProg >= ach.maxProgress && !ach.unlockedAt;
+        if (isNewlyUnlocked) {
+          triggerAchievementUnlock({ ...ach, progress: currentProg });
+        }
+
+        return {
+          ...ach,
+          progress: currentProg,
+          unlockedAt: isNewlyUnlocked ? new Date().toISOString() : ach.unlockedAt,
+        };
+      });
+
+      return {
+        ...prev,
+        achievements: updatedAchievements,
+      };
+    });
+  };
+
+  const importProfile = useCallback((importedData: Partial<PlayerProfile>): boolean => {
+    if (!importedData || typeof importedData.elo !== 'number') {
+      return false;
+    }
+
+    const mergedAchievements = INITIAL_ACHIEVEMENTS.map((initialAch) => {
+      const found = importedData.achievements?.find((a: Achievement) => a.id === initialAch.id);
+      return found ? { ...initialAch, ...found } : initialAch;
+    });
+
+    const fullProfile: PlayerProfile = {
+      ...defaultProfile,
+      ...importedData,
+      achievements: mergedAchievements,
+    };
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(fullProfile));
+    setProfile(fullProfile);
+    return true;
+  }, []);
+
   const resetProgress = () => {
     localStorage.removeItem(STORAGE_KEY);
     setProfile(defaultProfile);
   };
 
   return (
-    <PlayerContext.Provider value={{ profile, currentRank, recordPuzzleResult, updateOpeningStep, resetProgress }}>
+    <PlayerContext.Provider
+      value={{
+        profile,
+        currentRank,
+        recordPuzzleResult,
+        updateOpeningStep,
+        recordRushResult,
+        resetProgress,
+        importProfile,
+      }}
+    >
       {children}
       <AchievementToast 
         achievement={toastAchievement} 

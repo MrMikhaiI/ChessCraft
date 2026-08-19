@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Chess } from 'chess.js';
 import { ChessBoardWrapper } from '../board/ChessBoardWrapper';
-import { useChessAudio } from '../../hooks/useChessAudio';
+import { usePlayer } from '../../hooks/usePlayer';
+import { useTheme } from '../../hooks/useTheme';
 import { TACTICAL_PUZZLES } from '../../assets/tacticsData';
 import type { TacticalPuzzle } from '../../types/chess.types';
 import { 
@@ -10,21 +11,83 @@ import {
   Heart, 
   RotateCcw, 
   Trophy, 
-  Zap 
+  Zap,
+  Infinity as InfinityIcon,
+  Hourglass,
+  AlertTriangle,
+  LogOut
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
-type RushDuration = 60 | 180; // 1 минута или 3 минуты
+export type RushMode = '1m' | '3m' | '5m' | 'survival';
 
-export const PuzzleRush: React.FC = () => {
-  const { playSound } = useChessAudio();
+interface ModeConfig {
+  id: RushMode;
+  title: string;
+  subtitle: string;
+  duration: number | null;
+  icon: React.ElementType;
+  colorClass: string;
+  borderClass: string;
+}
 
-  // Состояние забега: лобби, игра, завершено
+const RUSH_MODES: ModeConfig[] = [
+  {
+    id: '1m',
+    title: 'Блиц (1 мин)',
+    subtitle: 'Максимальная скорость и реакция',
+    duration: 60,
+    icon: Zap,
+    colorClass: 'text-amber-400',
+    borderClass: 'hover:border-amber-500/50',
+  },
+  {
+    id: '3m',
+    title: 'Классика (3 мин)',
+    subtitle: 'Баланс между скоростью и точностью',
+    duration: 180,
+    icon: Timer,
+    colorClass: 'text-indigo-400',
+    borderClass: 'hover:border-indigo-500/50',
+  },
+  {
+    id: '5m',
+    title: 'Марафон (5 мин)',
+    subtitle: 'Глубокий расчёт и концентрация',
+    duration: 300,
+    icon: Hourglass,
+    colorClass: 'text-sky-400',
+    borderClass: 'hover:border-sky-500/50',
+  },
+  {
+    id: 'survival',
+    title: 'Выживание (Survival)',
+    subtitle: 'Без таймера — только 3 жизни',
+    duration: null,
+    icon: InfinityIcon,
+    colorClass: 'text-emerald-400',
+    borderClass: 'hover:border-emerald-500/50',
+  },
+];
+
+interface PuzzleRushProps {
+  onRunningStateChange?: (isRunning: boolean) => void;
+}
+
+export const PuzzleRush: React.FC<PuzzleRushProps> = ({ onRunningStateChange }) => {
+  const { recordRushResult } = usePlayer();
+  const { playSound } = useTheme();
+
   const [gameState, setGameState] = useState<'lobby' | 'running' | 'finished'>('lobby');
-  const [duration, setDuration] = useState<RushDuration>(180);
-  const [timeLeft, setTimeLeft] = useState<number>(180);
+  const [selectedMode, setSelectedMode] = useState<RushMode>('3m');
+  const [timeLeft, setTimeLeft] = useState<number | null>(180);
+  const [isConfirmExitOpen, setIsConfirmExitOpen] = useState(false);
 
-  // Сортируем задачи по возрастанию сложности для штурма
+  // Оповещаем родительский App о статусе забега
+  useEffect(() => {
+    onRunningStateChange?.(gameState === 'running');
+  }, [gameState, onRunningStateChange]);
+
   const rushPuzzles = useMemo(() => {
     return [...TACTICAL_PUZZLES].sort((a, b) => a.rating - b.rating);
   }, []);
@@ -32,13 +95,11 @@ export const PuzzleRush: React.FC = () => {
   const [puzzleIndex, setPuzzleIndex] = useState(0);
   const currentPuzzle: TacticalPuzzle = rushPuzzles[puzzleIndex % rushPuzzles.length];
 
-  // Игровая статистика забега
   const [score, setScore] = useState(0);
-  const [strikes, setStrikes] = useState(0); // Ошибки (макс 3)
+  const [strikes, setStrikes] = useState(0);
   const [currentStreak, setCurrentStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
 
-  // Стейты доски
   const [currentFen, setCurrentFen] = useState<string>(currentPuzzle.fen);
   const [moveStep, setMoveStep] = useState(0);
   const [isShaking, setIsShaking] = useState(false);
@@ -46,25 +107,29 @@ export const PuzzleRush: React.FC = () => {
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Завершение игры (объявлено до useEffect)
   const finishGame = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     setGameState('finished');
+    setIsConfirmExitOpen(false);
     playSound('success');
     confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 } });
-  }, [playSound]);
+    if (recordRushResult) {
+      recordRushResult(score);
+    }
+  }, [playSound, recordRushResult, score]);
 
   // Запуск таймера
   useEffect(() => {
-    if (gameState === 'running') {
+    if (gameState === 'running' && timeLeft !== null && !isConfirmExitOpen) {
       timerRef.current = setInterval(() => {
         setTimeLeft((prev) => {
+          if (prev === null) return null;
           if (prev <= 1) {
             if (timerRef.current) clearInterval(timerRef.current);
             finishGame();
             return 0;
           }
-          if (prev === 10) playSound('blunder'); // Сигнал последних 10 секунд
+          if (prev === 10) playSound('blunder');
           return prev - 1;
         });
       }, 1000);
@@ -72,12 +137,12 @@ export const PuzzleRush: React.FC = () => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [gameState, finishGame, playSound]);
+  }, [gameState, timeLeft, isConfirmExitOpen, finishGame, playSound]);
 
-  // Старт забега
-  const startRush = (selectedDuration: RushDuration) => {
-    setDuration(selectedDuration);
-    setTimeLeft(selectedDuration);
+  const startRush = (modeId: RushMode) => {
+    const modeConfig = RUSH_MODES.find((m) => m.id === modeId) || RUSH_MODES[1];
+    setSelectedMode(modeId);
+    setTimeLeft(modeConfig.duration);
     setScore(0);
     setStrikes(0);
     setCurrentStreak(0);
@@ -87,10 +152,16 @@ export const PuzzleRush: React.FC = () => {
     setMoveStep(0);
     setStatus('playing');
     setGameState('running');
+    setIsConfirmExitOpen(false);
     playSound('move');
   };
 
-  // Переход к следующей задаче
+  const handleAbortRush = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    setIsConfirmExitOpen(false);
+    setGameState('lobby');
+  };
+
   const nextPuzzle = useCallback((solved: boolean) => {
     if (solved) {
       setScore((prev) => prev + 1);
@@ -124,10 +195,9 @@ export const PuzzleRush: React.FC = () => {
     });
   }, [strikes, finishGame, playSound, rushPuzzles]);
 
-  // Обработка хода игрока
   const handlePlayerMove = useCallback(
     (source: string, target: string, promotion: 'q' | 'r' | 'b' | 'n' = 'q'): boolean => {
-      if (gameState !== 'running' || status === 'opponent_thinking') return false;
+      if (gameState !== 'running' || status === 'opponent_thinking' || isConfirmExitOpen) return false;
 
       const gameInstance = new Chess(currentFen);
       const expectedUci = currentPuzzle.solution[moveStep];
@@ -136,7 +206,7 @@ export const PuzzleRush: React.FC = () => {
         const moveResult = gameInstance.move({
           from: source,
           to: target,
-          promotion, // <-- используем переданное превращение
+          promotion,
         });
 
         if (!moveResult) return false;
@@ -149,8 +219,6 @@ export const PuzzleRush: React.FC = () => {
           playedUci === expectedUci || `${source}${target}` === expectedUci;
 
         if (isMoveCorrect) {
-          // ход верный...
-          // остальной код без изменений
           if (moveResult.captured) playSound('capture');
           else if (gameInstance.inCheck()) playSound('check');
           else playSound('move');
@@ -200,24 +268,26 @@ export const PuzzleRush: React.FC = () => {
         return false;
       }
     },
-    [gameState, status, currentFen, currentPuzzle, moveStep, nextPuzzle, playSound]
+    [gameState, status, isConfirmExitOpen, currentFen, currentPuzzle, moveStep, nextPuzzle, playSound]
   );
 
   const initialGame = useMemo(() => new Chess(currentPuzzle.fen), [currentPuzzle]);
   const orientation = initialGame.turn() === 'w' ? 'white' : 'black';
 
-  // Форматирование времени MM:SS
-  const formatTime = (sec: number) => {
+  const formatTime = (sec: number | null) => {
+    if (sec === null) return '∞';
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
+  const activeModeConfig = RUSH_MODES.find((m) => m.id === selectedMode) || RUSH_MODES[1];
+
   return (
-    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
-      {/* 1. ЭКРАН ЛОББИ (ВЫБОР РЕЖИМА) */}
+    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6 relative">
+      {/* 1. ЭКРАН ЛОББИ */}
       {gameState === 'lobby' && (
-        <div className="max-w-xl mx-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-2xl backdrop-blur-md">
+        <div className="max-w-2xl mx-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-2xl backdrop-blur-md">
           <div className="w-16 h-16 bg-gradient-to-tr from-amber-500 to-rose-500 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-amber-500/20">
             <Zap className="w-8 h-8 text-slate-950 fill-slate-950" />
           </div>
@@ -227,41 +297,31 @@ export const PuzzleRush: React.FC = () => {
               Штурм задач
             </h2>
             <p className="text-sm text-slate-400 mt-2">
-              Решите как можно больше задач на время! У вас есть <span className="text-rose-400 font-bold">3 жизни</span>.
+              Решайте задачи с нарастающей сложностью. У вас есть ровно <span className="text-rose-400 font-bold">3 жизни</span>!
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <button
-              onClick={() => startRush(60)}
-              className="p-5 bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 hover:border-amber-500/50 rounded-2xl text-left transition group shadow-md"
-            >
-              <div className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                <Timer className="w-4 h-4" /> 1 Минута
-              </div>
-              <div className="text-lg font-bold text-white mt-1 group-hover:text-amber-300 transition">
-                Блиц-штурм
-              </div>
-              <p className="text-xs text-slate-400 mt-1">Максимальная скорость и реакция.</p>
-            </button>
-
-            <button
-              onClick={() => startRush(180)}
-              className="p-5 bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 hover:border-indigo-500/50 rounded-2xl text-left transition group shadow-md"
-            >
-              <div className="text-xs font-black uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
-                <Timer className="w-4 h-4" /> 3 Минуты
-              </div>
-              <div className="text-lg font-bold text-white mt-1 group-hover:text-indigo-300 transition">
-                Классика
-              </div>
-              <p className="text-xs text-slate-400 mt-1">Баланс между точностью и темпом.</p>
-            </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {RUSH_MODES.map((mode) => {
+              const IconComp = mode.icon;
+              return (
+                <button
+                  key={mode.id}
+                  onClick={() => startRush(mode.id)}
+                  className={`p-4 bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 ${mode.borderClass} rounded-2xl text-left transition group shadow-md flex flex-col justify-between`}
+                >
+                  <div className={`text-xs font-black uppercase tracking-wider ${mode.colorClass} flex items-center gap-1.5`}>
+                    <IconComp className="w-4 h-4" /> {mode.title}
+                  </div>
+                  <p className="text-xs text-slate-400 mt-2">{mode.subtitle}</p>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* 2. ЭКРАН ЗАБЕГА (ШТУРМ В ПРОЦЕССЕ) */}
+      {/* 2. ЭКРАН ЗАБЕГА */}
       {gameState === 'running' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Доска */}
@@ -271,7 +331,7 @@ export const PuzzleRush: React.FC = () => {
                 position={currentFen}
                 orientation={orientation}
                 onMove={handlePlayerMove}
-                isDraggable={status === 'playing'}
+                isDraggable={status === 'playing' && !isConfirmExitOpen}
               />
             </div>
             <div className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-400">
@@ -282,19 +342,26 @@ export const PuzzleRush: React.FC = () => {
 
           {/* Панель показателей */}
           <div className="lg:col-span-5 flex flex-col gap-5">
-            {/* Таймер, Счёт и Жизни */}
             <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
               <div className="flex items-center justify-between">
                 <div className={`flex items-center gap-2 font-mono text-2xl font-black px-3.5 py-1.5 rounded-xl border ${
-                  timeLeft <= 15 
+                  timeLeft !== null && timeLeft <= 15 
                     ? 'bg-rose-500/20 text-rose-400 border-rose-500/40 animate-pulse' 
                     : 'bg-slate-800 text-white border-slate-700'
                 }`}>
-                  <Timer className="w-5 h-5" />
-                  {formatTime(timeLeft)}
+                  {timeLeft === null ? (
+                    <>
+                      <InfinityIcon className="w-6 h-6 text-emerald-400" />
+                      <span className="text-sm font-sans font-bold text-emerald-400">Survival</span>
+                    </>
+                  ) : (
+                    <>
+                      <Timer className="w-5 h-5" />
+                      {formatTime(timeLeft)}
+                    </>
+                  )}
                 </div>
 
-                {/* Индикаторы 3 жизней */}
                 <div className="flex items-center gap-1.5 bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700">
                   {[1, 2, 3].map((heart) => (
                     <Heart
@@ -323,20 +390,30 @@ export const PuzzleRush: React.FC = () => {
             </div>
 
             {/* Карточка текущей задачи */}
-            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+              <div>
                 <span className="text-xs text-slate-400 uppercase font-semibold">Сложность</span>
-                <span className="text-xs bg-slate-800 text-slate-300 font-mono px-2 py-0.5 rounded">
-                  ~{currentPuzzle.rating} ELO
-                </span>
+                <div className="flex items-center justify-between mt-1">
+                  <h3 className="text-base font-bold text-white">{currentPuzzle.description}</h3>
+                  <span className="text-xs bg-slate-800 text-slate-300 font-mono px-2 py-0.5 rounded ml-2 flex-shrink-0">
+                    ~{currentPuzzle.rating} ELO
+                  </span>
+                </div>
               </div>
-              <h3 className="text-base font-bold text-white">{currentPuzzle.description}</h3>
+
+              {/* Кнопка сдачи / выхода */}
+              <button
+                onClick={() => setIsConfirmExitOpen(true)}
+                className="w-full py-2.5 px-4 bg-slate-800/60 hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 border border-slate-700/60 hover:border-rose-500/30 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2"
+              >
+                <LogOut className="w-3.5 h-3.5" /> Завершить забег
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* 3. ЭКРАН ИТОГОВ (РЕЗУЛЬТАТЫ ЗАБЕГА) */}
+      {/* 3. ЭКРАН ИТОГОВ */}
       {gameState === 'finished' && (
         <div className="max-w-md mx-auto bg-slate-900/95 border border-slate-800 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-2xl">
           <div className="w-20 h-20 bg-gradient-to-tr from-amber-400 to-orange-500 rounded-3xl mx-auto flex items-center justify-center shadow-xl shadow-amber-500/20 animate-bounce">
@@ -345,7 +422,9 @@ export const PuzzleRush: React.FC = () => {
 
           <div>
             <h2 className="text-3xl font-black text-white">Штурм завершён!</h2>
-            <p className="text-sm text-slate-400 mt-1">Отличная тренировка тактического зрения</p>
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mt-1">
+              Режим: <span className="text-indigo-400">{activeModeConfig.title}</span>
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3 bg-slate-800/60 p-4 rounded-2xl border border-slate-700/60">
@@ -361,10 +440,10 @@ export const PuzzleRush: React.FC = () => {
 
           <div className="flex flex-col gap-2.5 pt-2">
             <button
-              onClick={() => startRush(duration)}
+              onClick={() => startRush(selectedMode)}
               className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2"
             >
-              <RotateCcw className="w-4 h-4" /> Играть снова ({duration === 60 ? '1 мин' : '3 мин'})
+              <RotateCcw className="w-4 h-4" /> Играть снова ({activeModeConfig.title})
             </button>
             <button
               onClick={() => setGameState('lobby')}
@@ -372,6 +451,45 @@ export const PuzzleRush: React.FC = () => {
             >
               Сменить режим
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ ВЫХОДА */}
+      {isConfirmExitOpen && (
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setIsConfirmExitOpen(false)}
+        >
+          <div 
+            className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-2xl mx-auto flex items-center justify-center">
+              <AlertTriangle className="w-7 h-7" />
+            </div>
+
+            <div>
+              <h3 className="text-lg font-black text-white">Выйти из штурма?</h3>
+              <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                Текущий прогресс забега (решено: <span className="text-amber-400 font-bold">{score}</span>) будет сброшен без сохранения рекорда.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                onClick={() => setIsConfirmExitOpen(false)}
+                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl transition shadow-lg shadow-indigo-600/20"
+              >
+                Продолжить штурм
+              </button>
+              <button
+                onClick={handleAbortRush}
+                className="w-full py-2.5 bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-500/30 font-semibold text-xs rounded-xl transition"
+              >
+                Да, выйти в меню
+              </button>
+            </div>
           </div>
         </div>
       )}

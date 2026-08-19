@@ -1,31 +1,18 @@
 import React, { useState, useRef } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { useTheme } from '../../hooks/useTheme';
+import { getPieceImageUrl } from '../../types/theme.types';
 import { PromotionModal } from './PromotionModal';
 
 interface ChessBoardWrapperProps {
   position: string;
   orientation?: 'white' | 'black';
   onMove?: (source: string, target: string, promotion?: 'q' | 'r' | 'b' | 'n') => boolean;
+  onSquareClick?: (square: Square) => void; // <-- Новый проп для редактора
   customSquareStyles?: Record<string, React.CSSProperties>;
   customArrows?: [string, string, string?][];
   isDraggable?: boolean;
 }
-
-const PIECE_IMAGES: Record<string, string> = {
-  wp: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wp.png',
-  wn: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wn.png',
-  wb: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wb.png',
-  wr: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wr.png',
-  wq: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wq.png',
-  wk: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wk.png',
-  bp: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bp.png',
-  bn: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bn.png',
-  bb: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bb.png',
-  br: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/br.png',
-  bq: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bq.png',
-  bk: 'https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bk.png',
-};
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
@@ -40,17 +27,17 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
   position,
   orientation = 'white',
   onMove,
+  onSquareClick,
   customSquareStyles = {},
   customArrows = [],
   isDraggable = true,
 }) => {
-  const { boardTheme } = useTheme();
+  const { boardTheme, pieceSet, soundPack, playSound } = useTheme();
   const boardRef = useRef<HTMLDivElement>(null);
 
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [prevPosition, setPrevPosition] = useState<string>(position);
 
-  // Состояние для превращения пешки
   const [pendingPromotion, setPendingPromotion] = useState<{
     source: string;
     target: string;
@@ -71,7 +58,6 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
   const [userHighlights, setUserHighlights] = useState<Record<string, string>>({});
   const rightClickStartRef = useRef<string | null>(null);
 
-  // Сброс стейта при смене position
   if (position !== prevPosition) {
     setPrevPosition(position);
     setSelectedSquare(null);
@@ -122,7 +108,6 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
     };
   };
 
-  // Проверка: является ли ход превращением пешки
   const checkIsPromotion = (source: string, target: string): boolean => {
     const piece = game.get(source as Square);
     if (!piece || piece.type !== 'p') return false;
@@ -133,11 +118,12 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
     return isWhitePromotion || isBlackPromotion;
   };
 
-  // Выполнение хода с проверкой превращения
   const executeMove = (source: string, target: string) => {
     if (!onMove) return;
 
     const piece = game.get(source as Square);
+    const targetPiece = game.get(target as Square);
+
     if (piece && checkIsPromotion(source, target)) {
       setPendingPromotion({
         source,
@@ -147,21 +133,32 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
       return;
     }
 
-    onMove(source, target);
+    const success = onMove(source, target);
+    if (success) {
+      playSound(targetPiece ? 'capture' : 'move', soundPack.id);
+    }
   };
 
-  // Подтверждение выбора фигуры превращения
   const handlePromotionSelect = (promotionPiece: 'q' | 'r' | 'b' | 'n') => {
     if (pendingPromotion && onMove) {
-      onMove(pendingPromotion.source, pendingPromotion.target, promotionPiece);
+      const targetPiece = game.get(pendingPromotion.target as Square);
+      const success = onMove(pendingPromotion.source, pendingPromotion.target, promotionPiece);
+      if (success) {
+        playSound(targetPiece ? 'capture' : 'move', soundPack.id);
+      }
     }
     setPendingPromotion(null);
     setSelectedSquare(null);
   };
 
-  // ЛКМ / Тап
   const handlePointerDown = (e: React.PointerEvent, square: string) => {
     if (e.button !== 0 || pendingPromotion) return;
+
+    // Если активен прямой клик редактора
+    if (onSquareClick) {
+      onSquareClick(square as Square);
+      return;
+    }
 
     if (userArrows.length > 0 || Object.keys(userHighlights).length > 0) {
       setUserArrows([]);
@@ -224,7 +221,6 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
     setDragState(null);
   };
 
-  // ПКМ
   const handleRightDown = (e: React.MouseEvent, square: string) => {
     if (e.button === 2) {
       rightClickStartRef.current = square;
@@ -273,7 +269,6 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
       onPointerUp={handlePointerUp}
       className="relative w-full max-w-[500px] aspect-square rounded-2xl overflow-hidden shadow-2xl shadow-indigo-950/40 border-4 border-slate-800 bg-slate-900 grid grid-cols-8 grid-rows-8 select-none touch-none transition-all duration-300"
     >
-      {/* Клетки и фигуры */}
       {displayRanks.map((rank, rIdx) =>
         displayFiles.map((file, fIdx) => {
           const square = `${file}${rank}` as Square;
@@ -331,7 +326,7 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
 
               {piece && (
                 <img
-                  src={PIECE_IMAGES[`${piece.color}${piece.type}`]}
+                  src={getPieceImageUrl(`${piece.color}${piece.type}`, pieceSet.id)}
                   alt={`${piece.color} ${piece.type}`}
                   draggable={false}
                   className={`w-[84%] h-[84%] object-contain z-10 pointer-events-none select-none transition-opacity ${
@@ -344,7 +339,6 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
         })
       )}
 
-      {/* Плавающая фигура под курсором */}
       {dragState && dragState.hasDragged && (
         <div
           style={{
@@ -358,7 +352,7 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
           className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center drop-shadow-2xl scale-110"
         >
           <img
-            src={PIECE_IMAGES[dragState.pieceKey]}
+            src={getPieceImageUrl(dragState.pieceKey, pieceSet.id)}
             alt="dragged piece"
             draggable={false}
             className="w-full h-full object-contain select-none"
@@ -366,7 +360,6 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
         </div>
       )}
 
-      {/* Стрелки */}
       <svg className="absolute inset-0 w-full h-full pointer-events-none z-20" viewBox="0 0 100 100">
         <defs>
           <marker id="arrowhead" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
@@ -404,8 +397,7 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
           );
         })}
       </svg>
-      
-      {/* Окно выбора фигуры превращения над клеткой */}
+
       {pendingPromotion && (
         <PromotionModal
           isOpen={Boolean(pendingPromotion)}
