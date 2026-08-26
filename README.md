@@ -1,4 +1,3 @@
-````markdown
 # ♞ ChessCraft — Interactive Chess Tactics & Opening Trainer
 
 [![Vercel Deployment](https://img.shields.io/badge/Deployed_on-Vercel-black?style=for-the-badge&logo=vercel)](https://chess-craft-six.vercel.app/)
@@ -116,7 +115,7 @@ FastAPI backend
        │
        ▼
 Stockfish 18
-````
+```
 
 Vercel API Proxy используется для того, чтобы не передавать секретный API-ключ backend непосредственно в браузер.
 
@@ -380,9 +379,6 @@ Browser → Vercel API → Render API
 
 ## 👨‍💻 Автор
 
-**Mikhail**
+**[MrMikhail](https://github.com/MrMikhaiI)** ![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github)
 
 ChessCraft создан как pet-проект для изучения современной frontend-разработки, работы с API, deployment-инфраструктурой и интеграции шахматного движка Stockfish.
-
-```
-```
