@@ -1,18 +1,92 @@
 @import "tailwindcss";
 
+@theme {
+  --color-chess-bg: #050806;
+  --color-chess-surface: #0a100d;
+  --color-chess-surface-elevated: #0f1712;
+
+  --color-chess-border: rgba(148, 163, 154, 0.14);
+
+  --color-chess-text: #f1f5f2;
+  --color-chess-muted: #8b9890;
+  --color-chess-subtle: #5f6c64;
+
+  --color-chess-accent: #69d96f;
+  --color-chess-accent-bright: #8bea82;
+  --color-chess-accent-dark: #3f9f49;
+
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: #050806;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      circle at 50% -20%,
+      rgba(74, 222, 128, 0.07),
+      transparent 38%
+    ),
+    #050806;
+  color: #f1f5f2;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: rgba(105, 217, 111, 0.3);
+  color: white;
+}
+
+/* Existing chess interaction */
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  20%, 60% { transform: translateX(-6px); }
-  40%, 80% { transform: translateX(6px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
 }
 
 .animate-shake {
   animation: shake 0.4s ease-in-out;
 }
 
-body {
-  background-color: #020617; /* slate-950 */
-  color: #f8fafc;            /* slate-50 */
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
