@@ -154,6 +154,8 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
   const handlePointerDown = (e: React.PointerEvent, square: string) => {
     if (e.button !== 0 || pendingPromotion) return;
 
+    e.currentTarget.setPointerCapture(e.pointerId);
+
     // Если активен прямой клик редактора
     if (onSquareClick) {
       onSquareClick(square as Square);
@@ -178,11 +180,12 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
 
     if (isCurrentTurnPiece) {
       setSelectedSquare(square);
+      const boardRect = boardRef.current?.getBoundingClientRect();
       setDragState({
         sourceSquare: square,
         pieceKey: `${piece.color}${piece.type}`,
-        x: e.clientX,
-        y: e.clientY,
+        x: boardRect ? e.clientX - boardRect.left : 0,
+        y: boardRect ? e.clientY - boardRect.top : 0,
         startX: e.clientX,
         startY: e.clientY,
         hasDragged: false,
@@ -195,12 +198,13 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!dragState) return;
     const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+    const boardRect = boardRef.current?.getBoundingClientRect();
     setDragState((prev) =>
       prev
         ? {
             ...prev,
-            x: e.clientX,
-            y: e.clientY,
+            x: boardRect ? e.clientX - boardRect.left : prev.x,
+            y: boardRect ? e.clientY - boardRect.top : prev.y,
             hasDragged: prev.hasDragged || dist > 5,
           }
         : null
@@ -209,9 +213,18 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
 
   const handlePointerUp = (e: React.PointerEvent) => {
     if (!dragState) return;
+
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
     const targetSquare = getSquareFromCoords(e.clientX, e.clientY);
 
-    if (dragState.hasDragged && targetSquare && targetSquare !== dragState.sourceSquare) {
+      if (
+      dragState.hasDragged &&
+      targetSquare &&
+      targetSquare !== dragState.sourceSquare
+      ) {
       executeMove(dragState.sourceSquare, targetSquare);
       setSelectedSquare(null);
     } else if (!dragState.hasDragged) {
@@ -339,10 +352,10 @@ export const ChessBoardWrapper: React.FC<ChessBoardWrapperProps> = ({
         })
       )}
 
-      {dragState && dragState.hasDragged && (
+      {dragState?.hasDragged && (
         <div
           style={{
-            position: 'fixed',
+            position: 'absolute',
             left: dragState.x,
             top: dragState.y,
             transform: 'translate(-50%, -50%)',
