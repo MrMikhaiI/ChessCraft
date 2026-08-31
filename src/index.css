@@ -4,8 +4,10 @@
   --color-chess-bg: #050806;
   --color-chess-surface: #0a100d;
   --color-chess-surface-elevated: #0f1712;
+  --color-chess-surface-hover: #131d17;
 
   --color-chess-border: rgba(148, 163, 154, 0.14);
+  --color-chess-border-strong: rgba(148, 163, 154, 0.22);
 
   --color-chess-text: #f1f5f2;
   --color-chess-muted: #8b9890;
@@ -14,6 +16,13 @@
   --color-chess-accent: #69d96f;
   --color-chess-accent-bright: #8bea82;
   --color-chess-accent-dark: #3f9f49;
+
+  --color-chess-success: #69d96f;
+  --color-chess-warning: #e8b86d;
+  --color-chess-danger: #e87979;
+
+  --color-chess-overlay: rgba(5, 8, 6, 0.72);
+  --color-chess-glow: rgba(105, 217, 111, 0.18);
 
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
 }
