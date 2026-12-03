@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/35811687/README.md)# ♞ ChessCraft — Interactive Chess Tactics & Opening Trainer
+(https://github.com/user-attachments/files/35811687/README.md)# ♞ ChessCraft — Interactive Chess Tactics & Opening Trainer
 
 [![Vercel Deployment](https://img.shields.io/badge/Deployed_on-Vercel-black?style=for-the-badge&logo=vercel)](https://chess-craft-six.vercel.app/)
 [![React](https://img.shields.io/badge/React-19.x-61DAFB?style=for-the-badge&logo=react)](https://react.dev/)
